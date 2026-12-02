@@ -1,0 +1,1496 @@
+status: exited
+stdout file: /figaro/tool-output/bash/0/stdout (53974 bytes)
+stderr file: /figaro/tool-output/bash/0/stderr (0 bytes)
+exit code: 0
+
+OUTPUT TRUNCATED: the head-and-tail previews below are INCOMPLETE; the middle is omitted. Complete output is saved at the stdout/stderr paths above. If your task depends on omitted content, you MUST use `read` on the relevant file and follow its continuation offsets through the required content before generating or changing code. Do not guess or infer omitted content from the preview. Reading with bash again can truncate again.
+
+--- stdout (head + tail; full output in file above) ---
+  const [page, setPage] = useState(1);
+  const pageSize = 4;
+  const rows = products.filter(
+    (p) =>
+      (p.name.toLowerCase().includes(query.toLowerCase()) ||
+        p.sku.toLowerCase().includes(query.toLowerCase())) &&
+      (category === "All categories" || p.category === category) &&
+      (status === "All status" || p.status === status),
+  );
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visible = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  return (
+    <>
+      <PageHead
+        title="Products"
+        description="Manage your central product catalogue, pricing, and availability."
+      >
+        <Button icon="plus" onClick={() => openRecord("add-product", "")}>
+          Add product
+        </Button>
+      </PageHead>
+      <Card className="table-card">
+        <div className="table-tools">
+          <label>
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search products or SKU..."
+            />
+          </label>
+          <div>
+            <select
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option>All categories</option>
+              <option>Raw Materials</option>
+              <option>Machinery</option>
+              <option>Packaging</option>
+              <option>Chemicals</option>
+            </select>
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option>All status</option>
+              <option>Active</option>
+              <option>Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>PRODUCT</th>
+                <th>CATEGORY</th>
+                <th>UNIT PRICE</th>
+                <th>STOCK</th>
+                <th>STATUS</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((p, i) => (
+                <tr key={p.id}>
+                  <td>
+                    <div className="product-cell">
+                      <span className={`product-thumb p${i}`}>
+                        <Icon name="package" />
+                      </span>
+                      <div>
+                        <button onClick={() => openRecord("product-details", p.id)}>
+                          {p.name}
+                        </button>
+                        <small>{p.sku}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{p.category}</td>
+                  <td>
+                    <b>{p.price}</b>
+                  </td>
+                  <td>{p.stock}</td>
+                  <td>
+                    <Badge tone={p.status === "Active" ? "green" : "gray"}>{p.status}</Badge>
+                  </td>
+                  <td>
+                    <button
+                      className="icon-button"
+                      aria-label={`View ${p.name}`}
+                      onClick={() => openRecord("product-details", p.id)}
+                    >
+                      <Icon name="more" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="pagination">
+          <span>
+            Showing {rows.length ? (currentPage - 1) * pageSize + 1 : 0} to{" "}
+            {Math.min(currentPage * pageSize, rows.length)} of {rows.length} products
+          </span>
+          <div>
+            <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+              Previous
+            </button>
+            {Array.from({ length: pageCount }, (_, index) => (
+              <button
+                key={index}
+                className={currentPage === index + 1 ? "active" : ""}
+                onClick={() => setPage(index + 1)}
+              >
+                {index + 1}
+              </button>
+            ))}
+            <button disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>
+              Next
+            </button>
+          </div>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function ProductForm({
+  go,
+  notify,
+  product,
+  addProduct,
+  updateProduct,
+  products,
+}: {
+  go: (p: Page) => void;
+  notify: (s: string) => void;
+  product?: Product;
+  addProduct: SupplyStore["addProduct"];
+  updateProduct: SupplyStore["updateProduct"];
+  products: Product[];
+}) {
+  const [error, setError] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget as HTMLFormElement);
+    const sku = String(data.get("sku")).trim();
+    if (
+      products.some(
+        (item) => item.sku.toLowerCase() === sku.toLowerCase() && item.id !== product?.id,
+      )
+    ) {
+      setError("A product with this SKU already exists.");
+      return;
+    }
+    const record = {
+      name: String(data.get("name")).trim(),
+      sku,
+      category: String(data.get("category")),
+      price: `EGP ${Number(data.get("price")).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      stock: product?.stock || "0 units",
+      status: String(data.get("status")) as "Active" | "Inactive",
+      description: String(data.get("description")),
+      unit: String(data.get("unit")),
+    };
+    if (product) updateProduct(product.id, record);
+    else addProduct(record);
+    notify(product ? "Product updated successfully." : "Product saved successfully.");
+    go("products");
+  };
+  return (
+    <>
+      <PageHead
+        title={product ? "Edit product" : "Add product"}
+        description={
+          product
+            ? "Update this product's catalogue information."
+            : "Add a new item to the central product catalogue."
+        }
+      />
+      <form onSubmit={submit}>
+        {error && <div className="form-error">{error}</div>}
+        <Card className="form-card">
+          <div className="form-section-head">
+            <span>
+              <Icon name="tag" />
+            </span>
+            <div>
+              <h3>Product information</h3>
+              <p>Enter the product identity and classification.</p>
+            </div>
+          </div>
+          <div className="two-col-form">
+            <Field
+              name="name"
+              label="Product name"
+              placeholder="e.g. Premium Cotton Fabric"
+              defaultValue={product?.name}
+              required
+            />
+            <Field
+              name="sku"
+              label="SKU"
+              placeholder="e.g. CTN-1048"
+              defaultValue={product?.sku}
+              required
+            />
+            <SelectField
+              label="Category"
+              name="category"
+              defaultValue={product?.category}
+              options={["Select category", "Raw Materials", "Machinery", "Packaging", "Chemicals"]}
+            />
+            <SelectField
+              label="Unit of measurement"
+              name="unit"
+              defaultValue={product?.unit}
+              options={["Units", "Kilograms (kg)", "Metres (m)", "Litres (L)", "Boxes"]}
+            />
+            <label className="field full">
+              <span>Description</span>
+              <textarea
+                name="description"
+                placeholder="Add a clear product description..."
+                rows={5}
+                defaultValue={product?.description}
+              />
+            </label>
+          </div>
+        </Card>
+        <Card className="form-card">
+          <div className="form-section-head">
+            <span>2</span>
+            <div>
+              <h3>Pricing</h3>
+              <p>Set the standard unit price for purchase orders.</p>
+            </div>
+          </div>
+          <div className="two-col-form">
+            <Field
+              name="price"
+              label="Unit price (EGP)"
+              placeholder="0.00"
+              type="number"
+              defaultValue={product?.price.replace(/[^\d.]/g, "")}
+              required
+            />
+            <SelectField
+                      {item.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+              {!related.length && (
+                <tr>
+                  <td colSpan={5}>No related inventory records yet.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      {deleting && (
+        <Modal
+          title="Delete product?"
+          confirmLabel="Delete product"
+          onClose={() => setDeleting(false)}
+          onConfirm={() => {
+            deleteProduct(product.id);
+            notify("Product deleted.");
+            go("products");
+          }}
+        >
+          <p className="confirm-copy">
+            This removes {product.name} from the catalogue. Related inventory remains unchanged.
+          </p>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function GenericModule({
+  page,
+  notify,
+  go,
+  store,
+  openRecord,
+}: {
+  page: Page;
+  notify: (s: string) => void;
+  go: (p: Page) => void;
+  store: SupplyStore;
+  openRecord: (page: Page, id: string) => void;
+}) {
+  const [filter, setFilter] = useState("All records");
+  const [query, setQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [shipmentModal, setShipmentModal] = useState(false);
+  const [selectedShipment, setSelectedShipment] = useState("");
+  const configs: Record<string, { desc: string; cta: string; stats: string[][] }> = {
+    orders: {
+      desc: "Manage purchase orders and monitor fulfilment progress.",
+      cta: "Create purchase order",
+      stats: [
+        [
+          "Open orders",
+          String(store.state.orders.filter((item) => item.status !== "Delivered").length),
+        ],
+        [
+          "Awaiting approval",
+          String(store.state.orders.filter((item) => item.status === "Pending").length),
+        ],
+        ["Committed value", "EGP 1.24M"],
+        [
+          "Delivered",
+          String(store.state.orders.filter((item) => item.status === "Delivered").length),
+        ],
+      ],
+    },
+    suppliers: {
+      desc: "Maintain supplier relationships, contacts, and performance.",
+      cta: "Add supplier",
+      stats: [
+        [
+          "Active suppliers",
+          String(store.state.suppliers.filter((item) => item.status === "Active").length),
+        ],
+        ["Preferred partners", "3"],
+        ["Average rating", "4.6 / 5"],
+        ["Due for review", "1"],
+      ],
+    },
+    shipments: {
+      desc: "Track inbound and outbound shipments across your network.",
+      cta: "Add shipment",
+      stats: [
+        [
+          "In transit",
+          String(store.state.shipments.filter((item) => item.status === "In transit").length),
+        ],
+        [
+          "Scheduled",
+          String(store.state.shipments.filter((item) => item.status === "Scheduled").length),
+        ],
+        [
+          "Delayed",
+          String(store.state.shipments.filter((item) => item.status === "Delayed").length),
+        ],
+        ["On-time rate", "92%"],
+      ],
+    },
+    reports: {
+      desc: "Review operational performance and export business reports.",
+      cta: "Create report",
+      stats: [
+        ["Saved reports", String(store.state.reports.length)],
+        [
+          "Scheduled",
+          String(store.state.reports.filter((item) => item.status === "Scheduled").length),
+        ],
+        ["Exports this month", "28"],
+        ["Data updated", "10 min ago"],
+      ],
+    },
+  };
+  const rawRows =
+    page === "orders"
+      ? store.state.orders.map((item) => ({
+          id: item.id,
+          title: `${item.id} · ${item.supplier}`,
+          subtitle: `${item.value} · Expected ${item.expected}`,
+          status: item.status,
+        }))
+      : page === "suppliers"
+        ? store.state.suppliers.map((item) => ({
+            id: item.id,
+            title: item.name,
+            subtitle: `${item.category} · ${item.contact} · ${item.rating}/5`,
+            status: item.status,
+          }))
+        : page === "shipments"
+          ? store.state.shipments.map((item) => ({
+              id: item.id,
+              title: `${item.id} · ${item.carrier}`,
+              subtitle: `${item.origin} → ${item.destination} · ${item.expected}`,
+              status: item.status,
+            }))
+          : store.state.reports.map((item) => ({
+              id: item.id,
+              title: item.name,
+              subtitle: `${item.type} · ${item.period} · Created ${item.createdAt}`,
+              status: item.status,
+            }));
+  const statuses = Array.from(new Set(rawRows.map((row) => row.status)));
+  const filtered = rawRows.filter(
+    (row) =>
+      (filter === "All records" || row.status === filter) &&
+      (row.title.toLowerCase().includes(query.toLowerCase()) ||
+        row.subtitle.toLowerCase().includes(query.toLowerCase())),
+  );
+  const pageSize = 3;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(currentPage, pageCount);
+  const rows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const c = configs[page] || configs.orders;
+  const open = (id: string) => {
+    if (page === "orders") openRecord("order-details", id);
+    else if (page === "suppliers") openRecord("supplier-details", id);
+    else if (page === "reports") openRecord("report-details", id);
+    else setSelectedShipment(id);
+  };
+  return (
+    <>
+      <PageHead title={pageTitles[page]} description={c.desc}>
+        {page === "orders" && <Button variant="secondary" onClick={() => go("returns")}>Returns</Button>}
+        <Button
+          icon="plus"
+          onClick={() => {
+            if (page === "orders") openRecord("create-order", "");
+            else if (page === "suppliers") openRecord("add-supplier", "");
+            else if (page === "reports") go("create-report");
+            else setShipmentModal(true);
+          }}
+        >
+          {c.cta}
+        </Button>
+      </PageHead>
+      <div className="kpi-grid four">
+        {c.stats.map((s, i) => (
+          <Kpi
+            key={s[0]}
+            label={s[0]}
+            value={s[1]}
+            note={i ? "Current period" : "Updated today"}
+            icon={["file", "check", "chart", "truck"][i]}
+            tone={["teal", "blue", "amber", "purple"][i]}
+          />
+        ))}
+      </div>
+      <Card className="module-panel">
+        <div className="table-tools">
+          <label>
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder={`Search ${page}...`}
+            />
+          </label>
+          <select
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option>All records</option>
+            {statuses.map((status) => (
+              <option key={status}>{status}</option>
+            ))}
+          </select>
+        </div>
+        <div className="generic-rows">
+          {rows.map((row) => (
+            <div key={row.id}>
+              <span className="row-icon">
+                <Icon
+                  name={page === "shipments" ? "truck" : page === "suppliers" ? "users" : "file"}
+                />
+              </span>
+              <div>
+                <b>{row.title}</b>
+                <small>{row.subtitle}</small>
+              </div>
+              <Badge
+                tone={
+                  ["Pending", "Scheduled", "Delayed"].includes(row.status)
+                    ? "amber"
+                    : row.status === "Inactive"
+                      ? "gray"
+                      : "green"
+                }
+              >
+                {row.status}
+              </Badge>
+              <button
+                className="icon-button"
+                aria-label={`View ${row.title}`}
+                onClick={() => open(row.id)}
+              >
+                <Icon name="chevron" />
+              </button>
+            </div>
+          ))}
+          {!rows.length && <div className="empty-row">No records match these filters.</div>}
+        </div>
+        <div className="pagination">
+          <span>
+            Showing {rows.length} of {filtered.length} records
+          </span>
+          <div>
+            <button disabled={safePage === 1} onClick={() => setCurrentPage(safePage - 1)}>
+              Previous
+            </button>
+            {Array.from({ length: pageCount }, (_, index) => (
+              <button
+                key={index}
+                className={safePage === index + 1 ? "active" : ""}
+                onClick={() => setCurrentPage(index + 1)}
+              >
+                {index + 1}
+              </button>
+            ))}
+            <button disabled={safePage === pageCount} onClick={() => setCurrentPage(safePage + 1)}>
+              Next
+            </button>
+          </div>
+        </div>
+      </Card>
+      {shipmentModal && (
+        <Modal
+          title="Add shipment"
+          confirmLabel="Create shipment"
+          onClose={() => setShipmentModal(false)}
+          onConfirm={() => {
+            store.addShipment({
+              orderId: store.state.orders[0]?.id || "PO-PENDING",
+              carrier: "Egypt Express Freight",
+              origin: "Alexandria",
+              destination: "Cairo Central",
+              expected: "18 Jun 2025",
+              status: "Scheduled",
+            });
+            setShipmentModal(false);
+            notify("Shipment created successfully.");
+          }}
+        >
+          <p className="confirm-copy">
+            A scheduled shipment will be created for the latest purchase order. Its details can be
+            updated from the shipment record.
+          </p>
+        </Modal>
+      )}
+      {selectedShipment && (
+        <Modal
+          title={`Shipment ${selectedShipment}`}
+          confirmLabel="Mark delivered"
+          onClose={() => setSelectedShipment("")}
+          onConfirm={() => {
+            store.updateShipment(selectedShipment, { status: "Delivered" });
+            setSelectedShipment("");
+            notify("Shipment status updated.");
+          }}
+        >
+          {store.state.shipments
+            .filter((item) => item.id === selectedShipment)
+            .map((item) => (
+              <div className="modal-rule" key={item.id}>
+                <span>{item.carrier}</span>
+                <b>
+                  {item.origin} → {item.destination}
+                </b>
+                <small>
+                  Order {item.orderId} · Expected {item.expected} · {item.status}
+                </small>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    if (window.confirm(`Delete shipment ${item.id}?`)) {
+                      store.deleteShipment(item.id);
+                      setSelectedShipment("");
+                      notify("Shipment deleted.");
+                    }
+                  }}
+                >
+                  Delete shipment
+                </Button>
+              </div>
+            ))}
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function OperationForm({
+  page,
+  go,
+  notify,
+  store,
+  selectedId,
+}: {
+  page: Page;
+  go: (p: Page) => void;
+  notify: (s: string) => void;
+  store: SupplyStore;
+  selectedId: string;
+}) {
+  const existingOrder = store.state.orders.find(item => item.id === selectedId);
+  const existingSupplier = store.state.suppliers.find(item => item.id === selectedId);
+  const [lines, setLines] = useState(existingOrder?.lines || [{ productId: store.state.products[0]?.id || "", name: store.state.products[0]?.name || "", qty: 1, price: Number(store.state.products[0]?.price.replace(/[^\d.]/g, "")) || 0 }]);
+  const total = lines.reduce((sum, line) => sum + line.qty * line.price, 0);
+  const [draft, setDraft] = useState(false);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget as HTMLFormElement);
+    if (page === "create-order") {
+      const record = {
+        supplier: String(data.get("supplier")),
+        value: `EGP ${total.toLocaleString("en-EG", { minimumFractionDigits: 2 })}`,
+        status: (draft ? "Draft" : "Pending") as "Draft" | "Pending",
+        expected: String(data.get("expected")),
+        warehouse: String(data.get("warehouse")),
+        notes: String(data.get("notes")),
+        orderDate: String(data.get("orderDate")), lines,
+      };
+      if (record.expected < record.orderDate) { notify("Delivery date cannot precede the order date."); return; }
+      if (existingOrder) store.updateOrder(existingOrder.id, record);
+      else store.addOrder(record);
+      store.logActivity(existingOrder ? `Updated ${existingOrder.id}` : "Created purchase order", "Orders");
+      notify("Purchase order created successfully.");
+      go("orders");
+    } else if (page === "add-supplier") {
+      const record = {
+        name: String(data.get("name")),
+        category: String(data.get("category")),
+        contact: String(data.get("contact")),
+        email: String(data.get("email")),
+        phone: String(data.get("phone")),
+        rating: 5,
+        status: "Active" as const,
+        address: String(data.get("address")), notes: String(data.get("notes")),
+        products: data.getAll("products").map(String),
+      };
+      if (existingSupplier) store.updateSupplier(existingSupplier.id, record);
+      else store.addSupplier(record);
+      store.logActivity(existingSupplier ? `Updated ${record.name}` : `Added ${record.name}`, "Suppliers");
+      notify("Supplier added successfully.");
+      go("suppliers");
+    } else {
+      store.addReport({
+        name: String(data.get("name")),
+        type: String(data.get("type")),
+        period: String(data.get("period")),
+        createdAt: new Date().toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        status: String(data.get("status")) as "Ready" | "Scheduled",
+      });
+      notify("Report created successfully.");
+      go("reports");
+    }
+  };
+  const isOrder = page === "create-order";
+  const isSupplier = page === "add-supplier";
+  return (
+    <>
+      <PageHead
+        title={pageTitles[page]}
+        description={
+          isOrder
+            ? "Create a purchasing request with supplier, value, and delivery details."
+            : isSupplier
+              ? "Add a supplier and primary contact to your approved network."
+              : "Configure an operational report using existing supply chain data."
+        }
+      />
+      <form onSubmit={submit}>
+        <Card className="form-card">
+          <div className="form-section-head">
+            <span>{isSupplier ? <Icon name="users" /> : <Icon name="file" />}</span>
+            <div>
+              <h3>
+                {isOrder
+                  ? "Order information"
+                  : isSupplier
+                    ? "Supplier information"
+                    : "Report information"}
+              </h3>
+              <p>All fields marked with an asterisk are required.</p>
+            </div>
+          </div>
+          <div className="two-col-form">
+            {isOrder ? (
+              <>
+                <SelectField
+                  name="supplier"
+                  label="Supplier"
+                  required
+                  defaultValue={existingOrder?.supplier}
+                  options={store.state.suppliers
+                    .filter((item) => item.status === "Active")
+                    .map((item) => item.name)}
+                />
+                <Field name="orderDate" label="Order date" type="date" defaultValue={existingOrder?.orderDate || new Date().toISOString().slice(0, 10)} required />
+                <Field name="expected" label="Expected delivery" type="date" defaultValue={existingOrder?.expected.includes("-") ? existingOrder.expected : ""} required />
+                <SelectField
+                  name="warehouse"
+                  label="Destination warehouse"
+                  defaultValue={existingOrder?.warehouse}
+                  options={store.state.settings.warehouses
+                    .filter((item) => item.active)
+                    .map((item) => item.name)}
+                />
+                <div className="full space-y-4">
+                  {lines.map((line, index) => <div key={index} className="grid min-w-0 gap-3 md:grid-cols-4">
+                    <label className="field"><span>Product</span><select required aria-label={`Product ${index + 1}`} value={line.productId} onChange={event => {
+                      const product = store.state.products.find(item => item.id === event.target.value)!;
+                      setLines(lines.map((item, i) => i === index ? { ...item, productId: product.id, name: product.name, price: Number(product.price.replace(/[^\d.]
+
+[truncated: omitted lines 728-772 (2844 bytes, bytes 25566-28409)]
+
+="Company address" defaultValue={existingSupplier?.address} required />
+                <label className="field"><span>Supplied products (hold Ctrl / Cmd for multiple)</span><select multiple name="products" defaultValue={existingSupplier?.products || []}>{store.state.products.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label className="field full"><span>Additional notes</span><textarea name="notes" rows={3} defaultValue={existingSupplier?.notes} /></label>
+              </>
+            ) : (
+              <>
+                <Field
+                  name="name"
+                  label="Report name"
+                  placeholder="e.g. Monthly Inventory Summary"
+                  required
+                />
+                <SelectField
+                  name="type"
+                  label="Report type"
+                  options={["Inventory", "Suppliers", "Orders", "Shipments"]}
+                />
+                <Field
+                  name="period"
+                  label="Reporting period"
+                  placeholder="e.g. June 2025"
+                  required
+                />
+                <SelectField name="status" label="Generation" options={["Ready", "Scheduled"]} />
+              </>
+            )}
+          </div>
+        </Card>
+        <div className="form-actions">
+          <Button
+            variant="secondary"
+            onClick={() => go(isOrder ? "orders" : isSupplier ? "suppliers" : "reports")}
+          >
+            Cancel
+          </Button>
+          {isOrder && <button className="btn btn-secondary" type="submit" onClick={() => setDraft(true)}>Save draft</button>}
+          <button className="btn btn-primary" type="submit" onClick={() => setDraft(false)}>{isOrder ? "Submit order" : isSupplier ? "Save supplier" : "Create report"}</button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+function RecordDetails({
+  page,
+  go,
+  notify,
+  store,
+  selectedId,
+  openRecord,
+}: {
+  page: Page;
+  go: (p: Page) => void;
+  notify: (s: string) => void;
+  store: SupplyStore;
+  selectedId: string;
+  openRecord: (page: Page, id: string) => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const order = store.state.orders.find((item) => item.id === selectedId) || store.state.orders[0];
+  const supplier =
+            notify("All notifications marked as read.");
+          }}
+        >
+          Mark all as read
+        </Button>
+      </PageHead>
+      <Card className="notifications-list">
+        {store.state.notifications.map((note, i) => (
+          <button
+            key={note.id}
+            className={!note.read ? "unread" : ""}
+            onClick={() => {
+              store.markNotificationRead(note.id);
+              go(note.target);
+            }}
+          >
+            <span className={`note-icon n${i}`}>
+              <Icon name={note.icon} />
+            </span>
+            <div>
+              <b>{note.title}</b>
+              <p>{note.message}</p>
+              <small>{note.time}</small>
+            </div>
+            {!note.read && <i />}
+          </button>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+function Settings({
+  notify,
+  settings,
+  updateSettings,
+}: {
+  notify: (s: string) => void;
+  settings: SupplySettings;
+  updateSettings: SupplyStore["updateSettings"];
+}) {
+  const [section, setSection] = useState("Profile & company");
+  const [draft, setDraft] = useState(settings);
+  const [newWarehouse, setNewWarehouse] = useState("");
+  const [newMember, setNewMember] = useState("");
+  const save = (message = "Settings saved successfully.") => {
+    updateSettings(draft);
+    notify(message);
+  };
+  const content = () => {
+    if (section === "Profile & company")
+      return (
+        <Card className="form-card">
+          <div className="card-head">
+            <div>
+              <h3>Profile & company</h3>
+              <p>Update the information shown across your workspace.</p>
+            </div>
+          </div>
+          <div className="two-col-form">
+            <label className="field">
+              <span>Full name</span>
+              <input
+                value={draft.profile.fullName}
+                onChange={(e) =>
+                  setDraft({ ...draft, profile: { ...draft.profile, fullName: e.target.value } })
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Work email</span>
+              <input
+                type="email"
+                value={draft.profile.email}
+                onChange={(e) =>
+                  setDraft({ ...draft, profile: { ...draft.profile, email: e.target.value } })
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Company name</span>
+              <input
+                value={draft.profile.company}
+                onChange={(e) =>
+                  setDraft({ ...draft, profile: { ...draft.profile, company: e.target.value } })
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Business location</span>
+              <input
+                value={draft.profile.location}
+                onChange={(e) =>
+                  setDraft({ ...draft, profile: { ...draft.profile, location: e.target.value } })
+                }
+              />
+            </label>
+          </div>
+        </Card>
+      );
+    if (section === "Warehouses")
+      return (
+        <Card className="form-card">
+          <div className="card-head">
+            <div>
+              <h3>Warehouses</h3>
+              <p>Manage active storage locations used by inventory and orders.</p>
+            </div>
+          </div>
+          <div className="settings-list">
+            {draft.warehouses.map((warehouse) => (
+              <div key={warehouse.id}>
+                <span className="row-icon">
+                  <Icon name="box" />
+                </span>
+                <div>
+                  <b>{warehouse.name}</b>
+                  <small>{warehouse.location}</small>
+                </div>
+                <button
+                  className={`toggle ${warehouse.active ? "on" : ""}`}
+                  aria-label={`Toggle ${warehouse.name}`}
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      warehouses: draft.warehouses.map((item) =>
+                        item.id === warehouse.id ? { ...item, active: !item.active } : item,
+                      ),
+                    })
+                  }
+                >
+                  <i />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={`Delete ${warehouse.name}`}
+                  onClick={() => {
+                    if (window.confirm(`Remove ${warehouse.name} from workspace settings?`))
+                      setDraft({
+                        ...draft,
+                        warehouses: draft.warehouses.filter((item) => item.id !== warehouse.id),
+                      });
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="inline-add">
+            <input
+              value={newWarehouse}
+              onChange={(e) => setNewWarehouse(e.target.value)}
+              placeholder="New warehouse name"
+            />
+            <Button
+              onClick={() => {
+                if (!newWarehouse.trim()) return;
+                setDraft({
+                  ...draft,
+                  warehouses: [
+                    ...draft.warehouses,
+                    {
+                      id: `WH-${Date.now()}`,
+                      name: newWarehouse.trim(),
+                      location: "Egypt",
+                      active: true,
+                    },
+                  ],
+                });
+                setNewWarehouse("");
+              }}
+            >
+              Add warehouse
+            </Button>
+          </div>
+        </Card>
+      );
+    if (section === "Notifications")
+      return (
+        <Card className="form-card">
+          <div className="card-head">
+            <div>
+              <h3>Notification preferences</h3>
+              <p>Choose which operational events create alerts.</p>
+            </div>
+          </div>
+          <div className="preference-list">
+            {(
+              [
+                ["lowStock", "Low stock alerts"],
+                ["orderUpdates", "Order updates"],
+                ["shipmentUpdates", "Shipment updates"],
+                ["weeklySummary", "Weekly operational summary"],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                <div>
+                  <b>{label}</b>
+                  <small>Receive notifications in the SupplyFlow workspace.</small>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.notifications[key]}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      notifications: { ...draft.notifications, [key]: e.target.checked },
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </Card>
+      );
+    if (section === "Stock rules")
+      return (
+        <Card className="form-card">
+          <div className="card-head">
+            <div>
+              <h3>Stock rules</h3>
+              <p>Configure the predefined rules used for inventory alerts and reorders.</p>
+            </div>
+          </div>
+          <div className="two-col-form">
+            <label className="field">
+              <span>Reorder multiplier</span>
+              <input
+                type="number"
+                min="1"
+                step=".5"
+                value={draft.stockRules.reorderMultiplier}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    stockRules: { ...draft.stockRules, reorderMultiplier: +e.target.value },
+                  })
+                }
+              />
+            </label>
+          </div>
+          <div className="preference-list">
+            <label>
+              <div>
+                <b>Alert at minimum level</b>
+                <small>Flag stock when quantity reaches the saved minimum.</small>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.stockRules.alertAtMinimum}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    stockRules: { ...draft.stockRules, alertAtMinimum: e.target.checked },
+                  })
+                }
+              />
+            </label>
+            <label>
+              <div>
+                <b>Allow negative stock</b>
+                <small>Permit adjustments below zero.</small>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.stockRules.allowNegativeStock}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    stockRules: { ...draft.stockRules, allowNegativeStock: e.target.checked },
+                  })
+                }
+              />
+            </label>
+          </div>
+        </Card>
+      );
+    return (
+      <Card className="form-card">
+        <div className="card-head">
+          <div>
+            <h3>Team access</h3>
+            <p>Manage prototype users and operational roles.</p>
+          </div>
+        </div>
+        <div className="settings-list">
+          {draft.team.map((member) => (
+            <div key={member.id}>
+              <span className="row-icon">
+                <Icon name="users" />
+              </span>
+              <div>
+                <b>{member.name}</b>
+                <small>
+                  {member.email} · {member.role}
+                </small>
+              </div>
+              <Badge tone={member.active ? "green" : "gray"}>
+                {member.active ? "Active" : "Inactive"}
+              </Badge>
+              <button
+                className="icon-button"
+                aria-label={`Remove ${member.name}`}
+                onClick={() => {
+                  if (window.confirm(`Remove ${member.name} from team access?`))
+                    setDraft({
+                      ...draft,
+                      team: draft.team.filter((item) => item.id !== member.id),
+                    });
+                }}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="inline-add">
+          <input
+            value={newMember}
+            onChange={(e) => setNewMember(e.target.value)}
+            placeholder="New team member name"
+          />
+          <Button
+            onClick={() => {
+              if (!newMember.trim()) return;
+              setDraft({
+                ...draft,
+                team: [
+                  ...draft.team,
+                  {
+                    id: `TM-${Date.now()}`,
+                    name: newMember.trim(),
+                    email: `${newMember.trim().toLowerCase().replace(/ /g, ".")}@nilecommerce.eg`,
+                    role: "Team Member",
+                    active: true,
+                  },
+                ],
+              });
+              setNewMember("");
+            }}
+          >
+            Add member
+          </Button>
+        </div>
+      </Card>
+    );
+  };
+  return (
+    <>
+      <PageHead
+        title="Settings"
+        description="Manage your profile, company preferences, and notification rules."
+      />
+      <div className="settings-grid">
+        <Card className="settings-nav">
+          {["Profile & company", "Warehouses", "Notifications", "Stock rules", "Team access"].map(
+            (item) => (
+              <button
+                key={item}
+                className={section === item ? "active" : ""}
+                onClick={() => setSection(item)}
+              >
+                {item}
+              </button>
+            ),
+          )}
+        </Card>
+        <div>
+          {content()}
+          <div className="form-actions">
+            <Button onClick={() => save()}>Save changes</Button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const egp = (value: number) => `EGP ${value.toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function SummaryCards({ items }: { items: { label: string; value: string; note: string; icon: string }[] }) {
+  return <div className="kpi-grid four">{items.map((item, index) => <Card key={item.label} className="kpi min-w-0">
+    <div className={`kpi-icon ${["", "blue", "amber", "purple"][index]}`}><Icon name={item.icon} /></div>
+    <div className="min-w-0"><p className="text-sm text-slate-600">{item.label}</p><strong className="my-1 block text-xl">{item.value}</strong><span className="text-xs text-slate-600">{item.note}</span></div>
+  </Card>)}</div>;
+}
+
+function ReturnStatus({ status }: { status: string }) {
+  const colors: Record<string, string> = {
+    Pending: "bg-yellow-100 text-yellow-900", Approved: "bg-emerald-100 text-emerald-900",
+    Rejected: "bg-red-100 text-red-800", Completed: "bg-blue-100 text-blue-900",
+  };
+  return <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${colors[status] || "bg-slate-100 text-slate-700"}`}>{status}</span>;
+}
+
+function DataTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
+  return <div className="overflow-x-auto"><table><thead><tr>{headers.map(header => <th key={header} className="!text-xs !text-slate-600">{header}</th>)}</tr></thead>
+    <tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td key={i} className="!text-sm !text-slate-600">{cell}</td>)}</tr>)}
+      {!rows.length && <tr><td colSpan={headers.length} className="!text-sm">No records match your selection.</td></tr>}</tbody></table></div>;
+}
+  warehouse: string;
+  notes?: string;
+  orderDate?: string;
+  lines?: { productId: string; name: string; qty: number; price: number }[];
+};
+
+export type Supplier = {
+  id: string;
+  name: string;
+  category: string;
+  contact: string;
+  email: string;
+  phone: string;
+  rating: number;
+  status: RecordStatus;
+  address?: string;
+  products?: string[];
+  notes?: string;
+};
+
+export type Shipment = {
+  id: string;
+  orderId: string;
+  carrier: string;
+  origin: string;
+  destination: string;
+  expected: string;
+  status: "Scheduled" | "In transit" | "Delivered" | "Delayed";
+};
+
+export type Report = {
+  id: string;
+  name: string;
+  type: string;
+  period: string;
+  createdAt: string;
+  status: "Ready" | "Scheduled";
+};
+
+export type SupplyNotification = {
+  id: string;
+  icon: string;
+  title: string;
+  message: string;
+  time: string;
+  read: boolean;
+  target: "inventory" | "shipments" | "orders" | "suppliers";
+};
+
+export type WarehouseSetting = {
+  id: string;
+  name: string;
+  location: string;
+  active: boolean;
+  capacity?: number;
+  inventoryName?: string;
+    };
+  } catch {
+    return defaultSupplyState;
+  }
+}
+
+function createId(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function useSupplyStore() {
+  const [state, setState] = useState<SupplyState>(loadState);
+  const previousState = useRef(state);
+  useEffect(() => {
+    const previous = previousState.current;
+    previousState.current = state;
+    if (previous === state || previous.activities !== state.activities) return;
+    const keys = ["inventory", "products", "orders", "suppliers", "shipments", "reports", "settings"] as const;
+    const changes = keys.filter(key => previous[key] !== state[key]);
+    if (!changes.length) return;
+    setState(current => ({ ...current, activities: [...changes.map(key => ({
+      id: createId("ACT"), user: current.settings.profile.fullName,
+      action: key === "settings" ? "Updated account settings" : `${state[key].length > previous[key].length ? "Created" : state[key].length < previous[key].length ? "Deleted" : "Updated"} ${key} records`,
+      module: key[0].toUpperCase() + key.slice(1), timestamp: new Date().toISOString(),
+    })), ...current.activities] }));
+  }, [state]);
+  const logActivity = useCallback((action: string, module: string) => {
+    setState(current => ({ ...current, activities: [{
+      id: createId("ACT"), user: current.settings.profile.fullName, action, module,
+      timestamp: new Date().toISOString(),
+    }, ...current.activities] }));
+  }, []);
+  const addReturn = useCallback((item: Omit<SupplyState["returns"][number], "id" | "status">) => {
+    setState(current => ({ ...current, returns: [{ ...item, id: createId("RET"), status: "Pending" }, ...current.returns] }));
+  }, []);
+  const updateReturn = useCallback((id: string, status: SupplyState["returns"][number]["status"]) => {
+    setState(current => {
+      const record = current.returns.find(item => item.id === id);
+      if (!record || (record.status !== "Pending" && !(record.status === "Approved" && status === "Completed"))) return current;
+      const item = current.inventory.find(item => item.id === record.inventoryId);
+      if (status === "Completed" && (!item || item.qty < record.qty)) return current;
+      return { ...current, returns: current.returns.map(item => item.id === id ? { ...item, status, reviewedBy: status === "Completed" ? item.reviewedBy : current.settings.profile.fullName, reviewedAt: status === "Completed" ? item.reviewedAt : new Date().toISOString() } : item),
+        inventory: status === "Completed" ? current.inventory.map(item => {
+          if (item.id !== record.inventoryId) return item;
+          const qty = item.qty - record.qty;
+          return { ...item, qty, status: (qty === 0 ? "Out of Stock" : qty <= item.min ? "Low Stock" : "In Stock") as StockStatus };
+        }) : current.inventory };
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // The prototype remains usable when storage is unavailable or full.
+    }
+  }, [state]);
+
+  const setCollection = useCallback(
+    <
+      K extends keyof Pick<
+        SupplyState,
+        "inventory" | "products" | "orders" | "suppliers" | "shipments" | "reports"
+      >,
+    >(
+      key: K,
+      value: SupplyState[K],
+    ) => {
+      setState((current) => ({ ...current, [key]: value }));
+    },
+    [],
+  );
+
+  const addInventory = useCallback((item: Omit<InventoryItem, "id">) => {
+    setState((current) => ({
+      ...current,
+      inventory: [{ ...item, id: createId("inv") }, ...current.inventory],
+    }));
+  }, []);
+  const updateInventory = useCallback((id: string, patch: Partial<InventoryItem>) => {
+    setState((current) => ({
+      ...current,
+      inventory: current.inventory.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }, []);
+  const deleteInventory = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      inventory: current.inventory.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const addProduct = useCallback((item: Omit<Product, "id">) => {
+    setState((current) => ({
+      ...current,
+      products: [{ ...item, id: createId("prd") }, ...current.products],
+    }));
+  }, []);
+  const updateProduct = useCallback((id: string, patch: Partial<Product>) => {
+    setState((current) => ({
+      ...current,
+      products: current.products.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }, []);
+  const deleteProduct = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      products: current.products.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const addOrder = useCallback((item: Omit<Order, "id">) => {
+    setState((current) => ({
+      ...current,
+      orders: [{ ...item, id: createId("PO") }, ...current.orders],
+    }));
+  }, []);
+  const updateOrder = useCallback((id: string, patch: Partial<Order>) => {
+    setState((current) => ({
+      ...current,
+      orders: current.orders.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }, []);
+  const deleteOrder = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      orders: current.orders.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const addSupplier = useCallback((item: Omit<Supplier, "id">) => {
+    setState((current) => ({
+      ...current,
+      suppliers: [{ ...item, id: createId("SUP") }, ...current.suppliers],
+    }));
+  }, []);
+  const updateSupplier = useCallback((id: string, patch: Partial<Supplier>) => {
+    setState((current) => ({
+      ...current,
+      suppliers: current.suppliers.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }, []);
+  const deleteSupplier = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      suppliers: current.suppliers.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const addShipment = useCallback((item: Omit<Shipment, "id">) => {
+    setState((current) => ({
+      ...current,
+      shipments: [{ ...item, id: createId("SH") }, ...current.shipments],
+    }));
+  }, []);
+  const updateShipment = useCallback((id: string, patch: Partial<Shipment>) => {
+    setState((current) => ({
+      ...current,
+      shipments: current.shipments.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }, []);
+  const deleteShipment = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      shipments: current.shipments.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const addReport = useCallback((item: Omit<Report, "id">) => {
+    setState((current) => ({
+      ...current,
+      reports: [{ ...item, id: createId("RPT") }, ...current.reports],
+    }));
+  }, []);
+  const updateReport = useCallback((id: string, patch: Partial<Report>) => {
+    setState((current) => ({
+      ...current,
+      reports: current.reports.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  }, []);
+  const deleteReport = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      reports: current.reports.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      notifications: current.notifications.map((item) =>
+        item.id === id ? { ...item, read: true } : item,
+      ),
+    }));
+  }, []);
+  const markAllNotificationsRead = useCallback(() => {
+    setState((current) => ({
+      ...current,
+      notifications: current.notifications.map((item) => ({ ...item, read: true })),
+    }));
+  }, []);
+  const updateSettings = useCallback((settings: SupplySettings) => {
+    setState((current) => ({ ...current, settings }));
+  }, []);
+
+  return {
+    logActivity,
+    addReturn,
+    updateReturn,
+    state,
+    setCollection,
+    addInventory,
+    updateInventory,
+    deleteInventory,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    addOrder,
+    updateOrder,
+    deleteOrder,
+    addSupplier,
+    updateSupplier,
+    deleteSupplier,
+    addShipment,
+    updateShipment,
+    deleteShipment,
+    addReport,
+    updateReport,
+    deleteReport,
+    markNotificationRead,
+    markAllNotificationsRead,
+    updateSettings,
+  };
+}
+
+--- stderr ---
+
+
+Use `read` on the stdout/stderr paths above for the full output.

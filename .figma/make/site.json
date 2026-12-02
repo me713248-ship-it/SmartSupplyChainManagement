@@ -1,0 +1,10 @@
+{
+  "description": "Manage inventory, suppliers, purchasing, and shipments in one platform, helping Egyptian businesses monitor supply chain performance and prevent stock shortages.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
